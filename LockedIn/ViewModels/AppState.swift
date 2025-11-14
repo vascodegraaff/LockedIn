@@ -240,6 +240,25 @@ class AppState {
             .map { (url: $0.key, duration: $0.value) }
     }
 
+    var topCategoriesToday: [(category: String, duration: Int)] {
+        // Get category usage from activities
+        var categoryUsage: [String: Int] = [:]
+        for activity in recentActivities {
+            if Calendar.current.isDateInToday(activity.startTime) {
+                categoryUsage[activity.category, default: 0] += Int(activity.duration)
+            }
+        }
+
+        // Add current running activity
+        if let current = monitor.currentActivity, current.isActive {
+            categoryUsage[current.category, default: 0] += Int(current.duration)
+        }
+
+        return categoryUsage
+            .sorted { $0.value > $1.value }
+            .map { (category: $0.key, duration: $0.value) }
+    }
+
     // MARK: - Lifecycle
 
     func onAppear() {

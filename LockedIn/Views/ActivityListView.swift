@@ -26,32 +26,69 @@ struct ActivityListView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                ForEach(filteredActivities) { activity in
-                    ActivityRow(activity: activity)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            selectedActivity = activity
-                            showingRecategorize = true
+            HStack(spacing: 0) {
+                // Left side: Categories
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Categories")
+                        .font(.headline)
+                        .padding()
+
+                    Divider()
+
+                    ScrollView {
+                        VStack(spacing: 1) {
+                            ForEach(appState.topCategoriesToday, id: \.category) { item in
+                                CategoryListRow(
+                                    category: item.category,
+                                    duration: item.duration
+                                )
+                            }
                         }
-                        .contextMenu {
-                            Button("Recategorize") {
-                                selectedActivity = activity
-                                showingRecategorize = true
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .background(Color(nsColor: .controlBackgroundColor))
+
+                Divider()
+
+                // Right side: Apps and Websites
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Apps & Websites")
+                        .font(.headline)
+                        .padding()
+
+                    Divider()
+
+                    ScrollView {
+                        VStack(spacing: 1) {
+                            // Apps section
+                            ForEach(appState.topAppsToday, id: \.app) { item in
+                                AppListRow(
+                                    name: item.app,
+                                    duration: item.duration,
+                                    isWebsite: false
+                                )
                             }
 
-                            Divider()
+                            // Websites section
+                            if !appState.topWebsitesToday.isEmpty {
+                                Divider()
+                                    .padding(.vertical, 8)
 
-                            Button("Delete", role: .destructive) {
-                                Task {
-                                    await appState.deleteActivity(activity)
+                                ForEach(appState.topWebsitesToday, id: \.url) { item in
+                                    AppListRow(
+                                        name: item.url,
+                                        duration: item.duration,
+                                        isWebsite: true
+                                    )
                                 }
                             }
                         }
+                    }
                 }
+                .frame(maxWidth: .infinity)
             }
-            .navigationTitle("Activity History")
-            .searchable(text: $searchText, prompt: "Search activities")
+            .navigationTitle("Activity Overview")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button(action: {
@@ -63,14 +100,100 @@ struct ActivityListView: View {
                     }
                 }
             }
-            .sheet(isPresented: $showingRecategorize) {
-                if let activity = selectedActivity {
-                    RecategorizeSheet(activity: activity)
-                }
-            }
         }
         .task {
             await appState.refreshData()
+        }
+    }
+}
+
+struct CategoryListRow: View {
+    let category: String
+    let duration: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            // Category color indicator
+            Circle()
+                .fill(Category.byName(category).swiftUIColor)
+                .frame(width: 12, height: 12)
+
+            // Category name
+            Text(category)
+                .font(.body)
+
+            Spacer()
+
+            // Duration
+            Text(formatDuration(duration))
+                .font(.body)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 12)
+        .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    private func formatDuration(_ seconds: Int) -> String {
+        let hours = seconds / 3600
+        let minutes = (seconds % 3600) / 60
+
+        if hours > 0 {
+            return String(format: "%dh %dm", hours, minutes)
+        } else if minutes > 0 {
+            return String(format: "%dm", minutes)
+        } else {
+            return String(format: "%ds", seconds)
+        }
+    }
+}
+
+struct AppListRow: View {
+    let name: String
+    let duration: Int
+    let isWebsite: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            // Icon
+            Image(systemName: isWebsite ? "globe" : "app.badge")
+                .foregroundStyle(.secondary)
+                .frame(width: 20)
+
+            // Name
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                    .font(.body)
+                    .lineLimit(1)
+
+                if isWebsite {
+                    Text("Website")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer()
+
+            // Duration
+            Text(formatDuration(duration))
+                .font(.body)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 12)
+    }
+
+    private func formatDuration(_ seconds: Int) -> String {
+        let hours = seconds / 3600
+        let minutes = (seconds % 3600) / 60
+
+        if hours > 0 {
+            return String(format: "%dh %dm", hours, minutes)
+        } else if minutes > 0 {
+            return String(format: "%dm", minutes)
+        } else {
+            return String(format: "%ds", seconds)
         }
     }
 }
